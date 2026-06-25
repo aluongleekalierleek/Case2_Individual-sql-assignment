@@ -1,0 +1,164 @@
+Exercise 7.24
+
+MariaDB [(none)]> create database projects;
+Query OK, 1 row affected (0.002 sec)
+
+MariaDB [(none)]> use projects;
+Database changed
+MariaDB [projects]> CREATE TABLE Employee (
+    ->     empNo CHAR(5) PRIMARY KEY,
+    ->     fName VARCHAR(30),
+    ->     lName VARCHAR(30),
+    ->     address VARCHAR(100),
+    ->     DOB DATE,
+    ->     sex CHAR(1)
+    ->         CHECK (sex IN ('M','F')),
+    ->     position VARCHAR(30)
+    ->         CHECK (position IN
+    ->         ('Manager',
+    ->          'Team Leader',
+    ->          'Analyst',
+    ->          'Software Developer')),
+    ->     deptNo CHAR(5)
+    -> );
+Query OK, 0 rows affected (0.007 sec)
+
+MariaDB [projects]> CREATE TABLE Department (
+    ->     deptNo CHAR(5) PRIMARY KEY,
+    ->     deptName VARCHAR(40),
+    ->     mgrEmpNo CHAR(5),
+    ->     FOREIGN KEY (mgrEmpNo)
+    ->     REFERENCES Employee(empNo)
+    -> );
+Query OK, 0 rows affected (0.004 sec)
+
+MariaDB [projects]> CREATE TABLE Project (
+    ->     projNo CHAR(5) PRIMARY KEY,
+    ->     projName VARCHAR(40),
+    ->     deptNo CHAR(5),
+    ->     FOREIGN KEY (deptNo)
+    ->     REFERENCES Department(deptNo)
+    -> );
+Query OK, 0 rows affected (0.005 sec)
+
+MariaDB [projects]> CREATE TABLE WorksOn (
+    ->     empNo CHAR(5),
+    ->     projNo CHAR(5),
+    ->     dateWorked DATE,
+    ->     hoursWorked INTEGER
+    ->         CHECK (hoursWorked BETWEEN 0 AND 40),
+    ->     PRIMARY KEY (empNo, projNo, dateWorked),
+    ->     FOREIGN KEY (empNo)
+    ->         REFERENCES Employee(empNo),
+    ->     FOREIGN KEY (projNo)
+    ->         REFERENCES Project(projNo)
+    -> );
+Query OK, 0 rows affected (0.008 sec)
+
+
+Exercise 7.25
+
+MariaDB [projects]> CREATE VIEW FemaleManagedProjects AS
+    -> SELECT
+    ->     p.projNo,
+    ->     p.projName,
+    ->     d.deptName,
+    ->     e.empNo,
+    ->     e.fName,
+    ->     e.lName
+    -> FROM Project p
+    -> JOIN Department d
+    ->     ON p.deptNo = d.deptNo
+    -> JOIN Employee e
+    ->     ON d.mgrEmpNo = e.empNo
+    -> WHERE e.sex = 'F'
+    -> ORDER BY p.projNo;
+Query OK, 0 rows affected (0.007 sec)
+
+
+Exercise 7.26
+
+MariaDB [projects]> CREATE VIEW EmployeeProjectHours AS
+    -> SELECT
+    ->     e.empNo,
+    ->     e.fName,
+    ->     e.lName,
+    ->     p.projName,
+    ->     w.hoursWorked
+    -> FROM Employee e
+    -> JOIN WorksOn w
+    ->     ON e.empNo = w.empNo
+    -> JOIN Project p
+    ->     ON w.projNo = p.projNo;
+Query OK, 0 rows affected (0.003 sec)
+
+
+Exercise 7.27
+
+MariaDB [projects]> CREATE VIEW EmpProject(empNo, projNo, totalHours)
+    -> AS
+    -> SELECT
+    ->     w.empNo,
+    ->     w.projNo,
+    ->     SUM(hoursWorked)
+    -> FROM Employee e,
+    ->      Project p,
+    ->      WorksOn w
+    -> WHERE e.empNo = w.empNo
+    ->   AND p.projNo = w.projNo
+    -> GROUP BY w.empNo, w.projNo;
+Query OK, 0 rows affected (0.004 sec)
+
+
+
+Question (a)
+
+MariaDB [projects]> SELECT *
+    -> FROM EmpProject;
+Empty set (0.007 sec)
+
+
+Question (b)
+
+MariaDB [projects]> SELECT projNo
+    -> FROM EmpProject
+    -> WHERE projNo = 'SCCS';
+Empty set (0.001 sec)
+
+
+Question (c)
+
+MariaDB [projects]> SELECT COUNT(projNo)
+    -> FROM EmpProject
+    -> WHERE empNo = 'E1';
++---------------+
+| COUNT(projNo) |
++---------------+
+|             0 |
++---------------+
+1 row in set (0.001 sec)
+
+
+Question (d)
+
+MariaDB [projects]> SELECT
+    ->     empNo,
+    ->     SUM(totalHours) AS TotalHours
+    -> FROM EmpProject
+    -> GROUP BY empNo;
+Empty set (0.001 sec)
+
+
+
+Exercise 7.28 – Discussion
+
+The materialized view ExpensiveParts stores the part numbers of all parts that cost more than £1000.
+
+To keep this view up to date, the database must check the Part table whenever data changes.
+
+If a new part with a cost greater than £1000 is added, its partNo should be added to the view.
+If the cost of a part changes from £1000 or less to more than £1000, its partNo should also be added.
+If the cost changes from more than £1000 to £1000 or less, its partNo should be removed from the view, unless the same part still costs more than £1000 under another contract.
+If a part is deleted, its partNo should also be removed from the view if there are no other records for that part with a cost above £1000.
+
+The view can be maintained without reading the whole Part table when a change only affects one row, such as inserting, updating, or deleting a single record. The database only needs to check the changed row and update the view if necessary. This makes maintaining the materialized view faster and more efficient.
